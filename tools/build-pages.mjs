@@ -8,7 +8,7 @@ export async function buildPages({apiBaseUrl='https://orienteering-nccu.onrender
  if(!/^\/(?:[A-Za-z0-9_.-]+\/)*$/.test(basePath)||basePath.split('/').some(p=>p==='.'||p==='..'))throw Error('Invalid Pages base path.');
  outputDir=resolve(outputDir);if(outputDir!==resolve(root,'.pages-build'))throw Error('Only the generated .pages-build directory may be replaced.');
  await rm(outputDir,{recursive:true,force:true});await mkdir(outputDir,{recursive:true});
- const extensions=new Set(['.html','.js','.css','.svg','.png','.jpg','.jpeg','.webp','.gif','.wav','.mp3','.m4a','.ico','.woff','.woff2']);
+ const extensions=new Set(['.html','.js','.css','.svg','.png','.jpg','.jpeg','.webp','.gif','.mp3','.m4a','.ico','.woff','.woff2']);
  async function copyDirectory(directory,relative=''){
   for(const entry of await readdir(directory,{withFileTypes:true})){
    if(entry.name.startsWith('.'))continue;const source=join(directory,entry.name),name=join(relative,entry.name);

@@ -16,7 +16,8 @@ test('Pages build resolves project-prefixed modules, CSS and assets; publishes n
  const config=await readFile(join(outputDir,'config.js'),'utf8');assert.ok(config.includes('https://orienteering-nccu.onrender.com'));assert.ok(!/KEY|SECRET|INVITE/.test(config));
  const files=await readdir(outputDir);for(const excluded of ['server','supabase','docs','tests','.env','.local'])assert.ok(!files.includes(excluded));
  for(const file of files.filter(name=>/\.(js|css)$/.test(name)))assert.ok(!(await readFile(join(outputDir,file),'utf8')).includes("'/assets/"),file+' must use project asset paths');
- assert.ok((await stat(join(outputDir,'assets/music/credits.m4a'))).size>0);for(const asset of ['course.jpg','milestone-1.wav','milestone-3.wav','milestone-5.wav'])assert.ok((await stat(join(outputDir,'assets',asset))).size>0);
+ assert.ok((await stat(join(outputDir,'assets/music/credits.m4a'))).size>0);assert.ok((await stat(join(outputDir,'assets/course.jpg'))).size>0);
+ for(const n of [1,3,5])await assert.rejects(stat(join(outputDir,'assets','milestone-'+n+'.wav')),{code:'ENOENT'});
  await assert.rejects(buildPages({outputDir:join(outputDir,'..')}),/Only the generated/);
 });
 test('QR parsing accepts Pages query routes and old root routes, rejecting other projects and duplicates',()=>{

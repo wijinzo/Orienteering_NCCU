@@ -8,12 +8,11 @@ const lines={
 const answers={1:['超有成就感！','有點難耶。'],3:['還走得動！','想休息一下。'],5:['謝謝你陪我。','有點捨不得。']};
 const $=id=>document.getElementById(id);
 export function startCompanion(api,player){
-  let active=true,busy=false,run,ready=false,modal,voice,sending=false,queue=null;
+  let active=true,busy=false,run,ready=false,modal,sending=false,queue=null;
   const life=new AbortController();
   const listen=(name,fn)=>window.addEventListener(name,fn,{signal:life.signal});
   const post=(op,body={})=>api('/api/companion/'+op,{method:'POST',body,wait:false,timeoutMs:32000});
-  const stop=()=>{voice?.pause();voice=null;};
-  const close=()=>{stop();modal?.close();modal?.remove();modal=null;};
+  const close=()=>{modal?.close();modal?.remove();modal=null;};
   function open(title){
     close();
     const dialog=node('dialog',undefined,'companion');
@@ -91,12 +90,7 @@ export function startCompanion(api,player){
     const save=op=>post(op,{milestone:n}).then(refresh).catch(()=>{status.replaceChildren('尚未記錄',button('重試',()=>save(op)));});
     function answer(){
       save('answered');
-      const audio=new Audio('/assets/milestone-'+n+'.wav');voice=audio;
-      const mute=button('靜音',()=>{audio.muted=!audio.muted;mute.textContent=audio.muted?'取消靜音':'靜音';});
-      const next=button('略過語音，文字回覆',()=>chat(n),true);
-      const done=()=>{next.textContent='文字回覆';mute.hidden=true;};
-      audio.onended=done;audio.play().catch(done);
-      content.replaceChildren(node('p',lines[n]),mute,next);
+      chat(n);
     }
     if(!ring){answer();return;}
     content.append(node('h2','第 '+n+' 片記憶'),node('p','奶龍想跟你說說話…'),button('接聽',answer,true),button('略過',()=>{save('skipped');close();}));
@@ -113,7 +107,7 @@ export function startCompanion(api,player){
       const {calls}=await post('calls');
       if(!active)return;
       queue=calls.find(x=>x.status==='new')?.milestone;
-      const labels={new:'未接來電',missed:'未接來電',answered:'重聽',skipped:'已略過',archive:'來電紀錄'};
+      const labels={new:'未接來電',missed:'未接來電',answered:'回看',skipped:'已略過',archive:'來電紀錄'};
       $('call-log').replaceChildren(...calls.map(({milestone:n,status})=>button('第 '+n+' 片記憶 · '+labels[status],()=>call(n,false))));
       if(queue&&home()){
         const n=queue;

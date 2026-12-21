@@ -20,9 +20,21 @@ test('mobile arrival, map, call, chat and custom reply', {timeout:60000},async t
  },user);
  await page.goto(url);
  const click=text=>page.getByRole('button',{name:text,exact:true}).click();
+ const audioRequests=[];
+ page.on('request',r=>{if(r.url().includes('/milestone-'))audioRequests.push(r.url());});
  await click('接聽');
- await expect(page.locator('.companion section')).toContainText('第一片記憶');
- await page.locator('.companion section .primary-button').click();
+ await expect(page.locator('.companion .messages')).toContainText('第一片記憶');
+ assert.deepEqual(audioRequests,[]);
+ const field=page.locator('.companion form textarea');
+ const send=page.locator('.companion form button');
+ await expect(field).toBeEnabled();
+ for(const width of [320,390,768,360]){
+  await page.setViewportSize({width,height:740});
+  const inputBox=await field.boundingBox(),buttonBox=await send.boundingBox();
+  assert.ok(buttonBox.width<=70 && buttonBox.height>=44);
+  assert.ok(inputBox.width>=buttonBox.width*3 && inputBox.x+inputBox.width<buttonBox.x);
+  assert.ok(buttonBox.x+buttonBox.width<=width);
+ }
  await click('超有成就感！');
  await expect(page.locator('.messages')).toContainText('本龍也很開心！');
  await page.locator('.companion header button').click();
