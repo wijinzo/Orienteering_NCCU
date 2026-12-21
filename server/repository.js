@@ -22,6 +22,9 @@ export function createRepository(config, request = fetch) {
   const query = (table, parameters) => `${table}?${new URLSearchParams(parameters)}`;
 
   return {
+    companion(player,action,payload={}){
+      return call('rpc/companion_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:player,p_action:action,p_payload:payload})});
+    },
     async adminOverview(offset=0){return call('rpc/admin_overview',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_offset:offset})});},
     async adminLogs(offset=0){return call('rpc/admin_logs',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_offset:offset})});},
     async adminAction(actor,request,action,team,payload){return call('rpc/admin_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_actor:actor,p_request:request,p_action:action,p_team:team,p_payload:payload})});},
@@ -30,21 +33,21 @@ export function createRepository(config, request = fetch) {
     async achievements(playerId){return call('rpc/get_achievements',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId})});},
     async prologueAction(playerId,action,payload={}) { return call('rpc/prologue_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_action:action,p_payload:payload})}); },
     async storyArchive(playerId) { return call('rpc/story_archive',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId})}); },
-    async followGame(playerId,checkpoint=0){return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:checkpoint,p_action:'get',p_payload:{follow:true}})});},
-    async detourAction(playerId, action, payload = {}) { if(action==='enter')return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:payload.checkpoint,p_action:action,p_payload:payload})});return call('rpc/detour_action', {method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_action:action,p_payload:payload})}); },
-    async game10Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:10,p_action:action,p_payload:payload})}); },
+    async followGame(playerId,checkpoint=0){return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:checkpoint,p_action:'get',p_payload:{follow:true}})});},
+    async detourAction(playerId, action, payload = {}) { if(action==='enter')return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:payload.checkpoint,p_action:action,p_payload:payload})});return call('rpc/detour_action', {method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_action:action,p_payload:payload})}); },
+    async game10Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:10,p_action:action,p_payload:payload})}); },
     async memoryAction(playerId, action, payload = {}) { return call('rpc/memory_action', { method: 'POST', body: JSON.stringify({ p_activity: config.activityId, p_player: playerId, p_action: action, p_payload: payload }) }); },
-    async game7Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:7,p_action:action,p_payload:payload})}); },
-    async game5Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:5,p_action:action,p_payload:payload})}); },
-    async game12Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:12,p_action:action,p_payload:payload})}); },
-    async game4Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:4,p_action:action,p_payload:payload})}); },
-    async game9Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:9,p_action:action,p_payload:payload})}); },
-    async game3Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:3,p_action:action,p_payload:payload})}); },
-    async game13Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:13,p_action:action,p_payload:payload})}); },
-    async game2Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:2,p_action:action,p_payload:payload})}); },
+    async game7Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:7,p_action:action,p_payload:payload})}); },
+    async game5Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:5,p_action:action,p_payload:payload})}); },
+    async game12Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:12,p_action:action,p_payload:payload})}); },
+    async game4Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:4,p_action:action,p_payload:payload})}); },
+    async game9Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:9,p_action:action,p_payload:payload})}); },
+    async game3Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:3,p_action:action,p_payload:payload})}); },
+    async game13Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:13,p_action:action,p_payload:payload})}); },
+    async game2Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:2,p_action:action,p_payload:payload})}); },
     async resolveCode(hash) { return call('rpc/resolve_checkpoint_code', { method: 'POST', body: JSON.stringify({ p_activity: config.activityId, p_hash: hash }) }); },
-    async game11Action(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:11,p_action:action,p_payload:payload})}); },
-    async gameAction(playerId,action,payload={}) { return call('rpc/team_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:1,p_action:action,p_payload:payload})}); },
+    async game11Action(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:11,p_action:action,p_payload:payload})}); },
+    async gameAction(playerId,action,payload={}) { return call('rpc/extended_game_action',{method:'POST',body:JSON.stringify({p_activity:config.activityId,p_player:playerId,p_checkpoint:1,p_action:action,p_payload:payload})}); },
     async register(teamNumber, deviceHash) {
       return call('rpc/register_team_player', { method: 'POST', body: JSON.stringify({ p_activity: config.activityId, p_team_number: teamNumber, p_device_hash: deviceHash }) });
     },

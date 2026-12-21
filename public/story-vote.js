@@ -32,13 +32,16 @@ function renderChoiceResult(run,visible,solo=false){
  if(card?.dataset.result===result.id)return;
  card?.remove();
  const options=OPTIONS[`${run.checkpoint}:${result.slot}`]??[],label=options.find(([id])=>id===result.choice)?.[1]??result.choice;
- mountChoiceResult(document.querySelector('.checkpoint-stage'),{id:result.id,label,solo,myLabel:options.find(([id])=>id===result.my_choice)?.[1],onConfirm:()=>window.dispatchEvent(new Event('choice-result-confirmed'))});
+ mountChoiceResult(document.querySelector('.checkpoint-stage'),{id:result.id,label:run.custom?.message||label,solo,myLabel:options.find(([id])=>id===result.my_choice)?.[1],onConfirm:()=>window.dispatchEvent(new Event('choice-result-confirmed'))});
 }
-export function renderStoryVote({run,visible,inFlight,submit,leader=false,solo=false,serverNow=Date.now()}){
+export function renderStoryVote({api,playerId,run,visible,inFlight,submit,leader=false,solo=false,serverNow=Date.now()}){
  renderChoiceResult(run,visible,solo);
  updateVoteCountdown(run?.ballot,serverNow);
  let panel=document.getElementById('story-vote-panel'),notice=document.getElementById('story-vote-notice');const ballot=run?.ballot;
  const controls=document.querySelector('#game-body .story-controls'),atOptions=controls?.querySelectorAll('button:not(.story-next)').length>1;
+ const free=visible&&leader&&atOptions&&run?.vote_slot==='intro'&&[3,7,13].includes(run.checkpoint)&&ballot?.phase!=='open';
+ if(!free)document.getElementById('free-answer')?.remove();
+ else if(!document.getElementById('free-answer'))mountFreeAnswer(controls,run,playerId,api,submit,solo);
  let hint=document.getElementById('story-vote-leader-hint');
  if(visible&&leader&&!solo&&atOptions&&run?.vote_slot&&ballot?.phase!=='open'){
   if(!hint){hint=document.createElement('p');hint.id='story-vote-leader-hint';hint.className='story-vote-leader-hint';hint.textContent='選擇任一選項後，全隊會進入 10 秒投票。請先確認隊員都準備好了。';controls.before(hint);}
@@ -57,9 +60,38 @@ export function renderStoryVote({run,visible,inFlight,submit,leader=false,solo=f
  panel.dataset.key=key;panel.replaceChildren();panel.setAttribute('aria-label','確認隊伍選擇');
  const status=document.createElement('p');status.className='story-vote-status';status.setAttribute('role','status');status.textContent='此對話會影響後續關卡，正在確認大家的選擇…';const waiting=document.createElement('div');waiting.className='story-vote-wait';waiting.append(createWaitFrog(),status);panel.append(waiting);const countdown=document.createElement('p');countdown.className='story-vote-countdown';panel.append(countdown);updateVoteCountdown(ballot,serverNow);
  for(const [choice,label] of OPTIONS[`${run.checkpoint}:${run.vote_slot}`]){
-  const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.choice=choice;button.disabled=inFlight||!!ballot.my_choice;button.setAttribute('aria-pressed',String(ballot.my_choice===choice));
+  const button=document.createElement('button');button.type='button';button.textContent=label+(run.custom?.choice===choice?' · 隊長說「'+run.custom.message+'」':'');button.dataset.choice=choice;button.disabled=inFlight||!!ballot.my_choice;button.setAttribute('aria-pressed',String(ballot.my_choice===choice));
   button.onclick=()=>{panel.dataset.key='';button.setAttribute('aria-pressed','true');panel.querySelectorAll('button').forEach(b=>b.disabled=true);submit(run.vote_slot==='guess'?'guess':run.vote_slot==='reflection'?'reflect':'choose',choice);};panel.append(button);
  }
  const note=document.createElement('p');note.className='stage-note';note.textContent=ballot.my_choice?(ballot.phase==='waiting'?'已收到你的選擇，等待隊長確認。':'已收到你的選擇，正在確認結果。'):'選一個你想說的回應。';panel.append(note);
  if(focus)panel.querySelector(`[data-choice="${focus}"]`)?.focus({preventScroll:true});
+}
+
+function mountFreeAnswer(controls,run,playerId,api,submit,solo){
+ const form=document.createElement('form'), field=document.createElement('textarea');
+ const key=['draft',playerId,run.id,run.vote_round].join(':');
+ form.id='free-answer';
+ field.placeholder='輸入想對奶龍說的話…';field.required=true;field.maxLength=200;field.rows=2;
+ try{field.value=localStorage.getItem(key)||'';}catch{}
+ const note=document.createElement('small'),status=document.createElement('p'),send=document.createElement('button');
+ note.textContent=solo?'或是自己回答':'或是自己回答 · 送出後全隊可見';
+ status.setAttribute('role','status');
+ let preview=null;
+ const reset=()=>{preview=null;status.textContent='';send.textContent='看看奶龍怎麼理解';};
+ reset();
+ field.oninput=()=>{reset();try{localStorage.setItem(key,field.value);}catch{}};
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const message=field.value.trim();
+  if(!message||send.disabled)return;
+  if(preview){send.disabled=true;submit('choose',preview.choice,preview.suggestion);return;}
+  send.disabled=true;field.readOnly=true;status.textContent='奶龍正在想…';
+  try{
+   preview=await api('/api/companion/preview',{method:'POST',wait:false,body:{message,checkpoint:run.checkpoint,run_id:run.id,vote_round:run.vote_round}});
+   status.textContent='這句話比較接近「'+OPTIONS[run.checkpoint+':intro'].find(([id])=>id===preview.choice)[1]+'」';
+   send.textContent=solo?'確認送出':'送出並開始投票';
+  }catch(error){preview=null;status.textContent=error.message;}
+  finally{send.disabled=false;field.readOnly=false;}
+ };
+ form.append(note,field,status,send);controls.after(form);
 }

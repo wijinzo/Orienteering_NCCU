@@ -1,3 +1,4 @@
+import {installCompanion,createCompanionAI} from './companion.js';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,7 @@ import {createAdminRouter} from './admin.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 
-export function createApp({ config, repository, classifier = createClassifier({apiKey:config.openaiApiKey,model:config.openaiModel}), letterWriter = createLetterWriter({apiKey:config.openaiApiKey,model:config.openaiModel}) }) {
+export function createApp({ config, repository, companionAI=createCompanionAI(config), classifier = createClassifier({apiKey:config.openaiApiKey,model:config.openaiModel}), letterWriter = createLetterWriter({apiKey:config.openaiApiKey,model:config.openaiModel}) }) {
   const app = express();
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const auth = createAuth(config);
@@ -20,7 +21,7 @@ export function createApp({ config, repository, classifier = createClassifier({a
     res.set({
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       'X-Frame-Options': 'DENY',
-      'Permissions-Policy': 'camera=(self), microphone=()',
+      'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
       'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     });
     if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
@@ -75,6 +76,7 @@ export function createApp({ config, repository, classifier = createClassifier({a
     if(req.params.action==='choose'&&(!['help','depart'].includes(body.slot)||!['yes','guardian','reward','ready','where','first'].includes(body.choice)))throw new InputError('請選擇有效選項。');
     const result=await repository.prologueAction(req.player.id,req.params.action,{run_id:body.run_id,slot:body.slot,choice:body.choice});res.status(result.error?409:200).json(result);
   });
+  installCompanion(app,repository,companionAI);
   app.get('/api/memories',async(req,res)=>{const result=await repository.memoryAction(req.player.id,'get');return res.status(result.error?409:200).json(result);});
   app.post('/api/memories/complete',async(req,res)=>{const result=await repository.memoryAction(req.player.id,'complete');return res.status(result.error?409:200).json(result);});
   app.get('/api/calls',async(req,res)=>{const result=await repository.detourAction(req.player.id,'history');return res.status(result.error?409:200).json(result);});
@@ -244,9 +246,8 @@ export function createApp({ config, repository, classifier = createClassifier({a
     res.json({ progress: await repository.saveProgress(req.player.id, progress) });
   });
   app.use('/api', (req, res) => res.status(404).json({ error: '找不到此 API。', code: 'NOT_FOUND' }));
-  app.get('/vendor/jsqr.js', (req, res) => res.sendFile(fileURLToPath(new URL('../node_modules/jsqr/dist/jsQR.js', import.meta.url))));
   app.use(express.static(publicDir, { dotfiles: 'deny', etag: true }));
-  // Both native camera links and the in-app scanner use this same authenticated app.
+  // Legacy links load the app without starting a checkpoint.
   app.get('/checkpoint/:checkpointId', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.use((req, res) => res.status(404).sendFile(path.join(publicDir, '404.html')));
 

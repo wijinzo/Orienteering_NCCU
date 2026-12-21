@@ -33,7 +33,7 @@ function updateLoginMode(){
   $('solo-name-fields').hidden=!solo;$('solo-name').required=solo;
   $('login-mode-title').textContent=solo?'展開個人冒險':'加入你的隊伍';
   $('login-button').firstElementChild.textContent=solo?'開始個人冒險':'加入隊伍';
-  $('login-next-step').textContent=solo?'獨立保存個人進度，不用等待隊長或隊友，不參與團隊首通排名。':'玩家編號由系統自動配發。下一步填寫冒險者名字，等待隊員到齊。';
+  $('login-next-step').textContent=solo?'獨立保存個人進度，不用等待隊長或隊友，不參與團隊首通排名。':'每組 3～6 人。系統會配發玩家編號，加入後再填寫名字。';
 }
 $('login-form').addEventListener('change',updateLoginMode);
 function expired() { loginScreen('登入已過期，請選擇原本的個人模式或組別，輸入邀請碼接續旅程。'); }

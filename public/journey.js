@@ -2,6 +2,8 @@ import {startSightings,stopSightings} from './sightings.js';
 import {startMemories,stopMemories,createMemoryCenter} from './memories.js';
 import {MEMORY_PARTS} from './memory-data.js';
 import {isSoloTeam,teamDisplayName} from './play-mode.js';
+import {startCompanion} from './companion.js';
+import './course.js';
 let finalSelected=false,memorySummary=null,foregroundTeamPending=false;
 let lastTeamRead=0;
 const $ = id => document.getElementById(id);
@@ -23,8 +25,7 @@ export function selectTab(name) {
         if (button.dataset.tab === name) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
     }
 }
-function has(id) { const source = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].includes(id) && gameProgress ? gameProgress : progress; return source?.completed_checkpoints.includes(String(id)) ?? false; }
-function isSelectedRun() { return !!activeRun && (selected === 0 ? [1,8,11].includes(activeRun.checkpoint) : selected === 1 ? [2,13].includes(activeRun.checkpoint) : selected === 2 ? [3,9].includes(activeRun.checkpoint) : selected === 3 ? [4,6,12].includes(activeRun.checkpoint) : selected === 4 ? [5,7].includes(activeRun.checkpoint) : activeRun.checkpoint === branches[selected].start); }
+function has(id) { const source = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(id) && gameProgress ? gameProgress : progress; return source?.completed_checkpoints.includes(String(id)) ?? false; }
 export function renderJourneyProgress(value) { progress = value; renderFlower(); }
 function renderFlower() {
     $('fragment-count').textContent = branches.filter(b => has(b.end)).length;
@@ -75,10 +76,30 @@ function renderFlower() {
         $('mission-place').append(check);
     }
     $('mission-copy').textContent = completed ? '可以選擇其他花瓣，繼續探索。' : '和夥伴前往對應地點，尋找這條支線的記憶。';
-    $('mission-action').textContent = team?.phase === 'elected' ? isSelectedRun() && activeRun.phase !== 'finished' ? `接續地點 ${activeRun.checkpoint} 的任務 →` : selected === 1 ? '查看支線二 →' : selected === 2 ? '查看支線三 →' : selected === 3 ? '查看支線四 →' : selected === 4 ? '查看支線五 →' : selected === 0 && activeRun?.checkpoint === 2 ? '查看支線一 →' : '前往掃碼 →' : '查看隊伍準備狀態 →';
-    if(finalSelected&&memorySummary?.revealed&&memorySummary?.completed_at){$('mission-title').textContent=has(10)?'冒險完成':'最後一站';$('mission-status').textContent=has(10)?'已完成':'已開放';$('mission-place').replaceChildren('地點：');const number=document.createElement('span');number.className='checkpoint-number';number.textContent='10';$('mission-place').append(number);$('mission-copy').textContent='最後一個地點已出現，帶著找回的記憶前往現場吧。';$('mission-action').textContent=has(10)?'回看結局／我的回憶 →':'前往掃碼 →';}
+    if(finalSelected&&memorySummary?.revealed&&memorySummary?.completed_at){$('mission-title').textContent=has(10)?'冒險完成':'最後一站';$('mission-status').textContent=has(10)?'已完成':'已開放';$('mission-place').replaceChildren('地點：');const number=document.createElement('span');number.className='checkpoint-number';number.textContent='10';$('mission-place').append(number);$('mission-copy').textContent='最後一個地點已出現，帶著找回的記憶前往現場吧。';}
+    const final=finalSelected&&memorySummary?.revealed&&memorySummary?.completed_at;
+    const target=final?(has(10)?null:10):completed?null:route.find(id=>!has(id));
+    const resume=target&&activeRun?.checkpoint===target&&activeRun.phase!=='finished';
+    const captain=team?.leader_id===player?.id;
+    const label=!unlocked?'查看隊伍準備狀態 →':!target?'查看紀錄 →':resume?'接續任務':captain?'我已抵達，開始任務':'等待隊長確認抵達';
+    $('map-target').textContent=target?'下一站：地點 '+target:'已完成';
+    if(target)$('mission-copy').textContent=$('map-target').textContent;
+    for(const button of [$('map-action'),$('mission-action')]){
+      button.textContent=label;
+      button.disabled=!!(unlocked&&target&&!resume&&!captain);
+      button.onclick=()=>{
+        if(!unlocked)return selectTab('team');
+        if(!target)return selectTab('records');
+        if(resume)return window.dispatchEvent(new Event('resume-checkpoint'));
+        window.dispatchEvent(new CustomEvent('arrive',{detail:target}));
+      };
+    }
 }
 function message(text) { $('team-error').textContent = text; $('team-error').hidden = !text; }
+function canPrepare(){
+    const count=team.members.length;
+    return count>=3&&count<=6&&!!team.members.find(member=>member.id===player.id)?.name;
+}
 function renderTeam() {
     const wasUnlocked = unlocked;
     const me=team?.members.find(member=>member.id===player?.id),needsName=!!team&&!me?.name?.trim();
@@ -111,7 +132,9 @@ function renderTeam() {
     }
     $('leave-team-button').hidden=!['lobby','voting'].includes(team.phase);
     if (team.phase === 'lobby') {
-        $('ready-button').disabled = busy || !me?.name;
+        const count=team.members.length;
+        $('team-size-note').textContent=count<3?'還需要 '+(3-count)+' 人才能準備出發。':count>6?'已超過 6 人，請先調整分組。':count===6?'本組已滿 6 人。':'';
+        $('ready-button').disabled = busy || !canPrepare();
         $('ready-count').textContent = `已準備 ${team.members.filter(m => m.ready).length}／${team.members.length} 人`;
         $('ready-button').textContent = team.members.find(m => m.id === player.id)?.ready ? '取消準備' : '準備出發';
     }
@@ -126,7 +149,7 @@ function renderTeam() {
         $('candidate-list').replaceChildren(); const legend = document.createElement('legend'); legend.textContent = '選擇你推薦的隊長'; $('candidate-list').append(legend); $('candidate-list').dataset.round = team.round;
         for (const id of team.candidates) { const member = team.members.find(m => m.id === id), label = document.createElement('label'), input = document.createElement('input'); label.className = 'candidate'; input.type = 'radio'; input.name = 'candidate'; input.value = id; input.required = true; input.checked = id === chosen; label.append(input, `${member.name || '隊員'} · ${member.code}${id === player.id ? '（你）' : ''}`); $('candidate-list').append(label); }
     }
-    if (team.phase === 'elected') {$('leader-result').textContent = solo?'所有關卡都由你操作':`本次隊長：${team.members.find(m => m.id === team.leader_id)?.name || '隊員'}`;$('leader-result').nextElementSibling.textContent=solo?'可自行掃碼、選擇對話和完成遊戲，不需要等待其他人。':'隊長負責到站掃碼與一般任務提交，團隊任務由大家一起參與。';}
+    if (team.phase === 'elected') {$('leader-result').textContent = solo?'所有關卡都由你操作':`本次隊長：${team.members.find(m => m.id === team.leader_id)?.name || '隊員'}`;$('leader-result').nextElementSibling.textContent=solo?'可自行確認抵達、選擇對話和完成遊戲，不需要等待其他人。':'隊長負責確認抵達與一般任務提交，團隊任務由大家一起參與。';}
 }
 async function refresh(force=false) {
     if (!player || document.hidden) return;
@@ -143,14 +166,13 @@ async function action(name, body) {
     const buttons = [...$('team-panel').querySelectorAll('button')]; buttons.forEach(b => b.disabled = true); message('');
     try { const result = await api(`/api/team/${name}`, { method: 'POST', body }); if (attempt !== version) return; team = result.team; renderTeam(); }
     catch (error) { if (attempt === version) message(error.message); }
-    finally { busy = false;if(foregroundTeamPending){foregroundTeamPending=false;refresh(true);} buttons.forEach(b => b.disabled = false); if (attempt === version && team?.phase === 'lobby') $('ready-button').disabled = !team.members.find(m => m.id === player.id)?.name; }
+    finally { busy = false;if(foregroundTeamPending){foregroundTeamPending=false;refresh(true);} buttons.forEach(b => b.disabled = false); if (attempt === version && team?.phase === 'lobby') $('ready-button').disabled = !canPrepare(); }
 }
 export function startJourney(client, currentPlayer) {
-    stopJourney(); api = client; player = currentPlayer; startMemories(client,currentPlayer); startSightings(currentPlayer); unlocked = false; $('home-view').dataset.stage = 'waiting'; $('team-loading').hidden = false; $('join-form').hidden = true; $('team-content').hidden = true; selectTab('team'); renderFlower(); poll();
+    stopJourney(); api = client; player = currentPlayer; startCompanion(client,currentPlayer); startMemories(client,currentPlayer); startSightings(currentPlayer); unlocked = false; $('home-view').dataset.stage = 'waiting'; $('team-loading').hidden = false; $('join-form').hidden = true; $('team-content').hidden = true; selectTab('team'); renderFlower(); poll();
 }
 for (const button of document.querySelectorAll('[data-tab]')) button.onclick = () => selectTab(button.dataset.tab);
 $('team-shortcut').onclick = () => selectTab('team'); $('back-explore').onclick = () => selectTab('explore');
-$('mission-action').onclick = () => { if(finalSelected&&memorySummary?.revealed){if(has(10))window.dispatchEvent(new CustomEvent('open-checkpoint',{detail:[10]}));else selectTab('scan');return;} if (isSelectedRun() && activeRun.phase !== 'finished') window.dispatchEvent(new Event('resume-checkpoint')); else if (selected === 1 && team?.phase === 'elected') window.dispatchEvent(new CustomEvent('open-checkpoint',{detail:has(2)?[13]:[2]})); else if (selected === 0 && [2,13].includes(activeRun?.checkpoint) && team?.phase === 'elected') window.dispatchEvent(new CustomEvent('open-checkpoint',{detail:[11,1]})); else if(selected === 2 && team?.phase === 'elected') window.dispatchEvent(new CustomEvent('open-checkpoint',{detail:has(3)?[9]:[3]})); else if(selected === 3 && team?.phase === 'elected') window.dispatchEvent(new CustomEvent('open-checkpoint',{detail:has(4)?(has(6)?[12]:[6,12]):[4]})); else if(selected === 4 && team?.phase === 'elected') window.dispatchEvent(new CustomEvent('open-checkpoint',{detail:has(5)?[7]:[5]})); else selectTab(team?.phase === 'elected' ? 'scan' : 'team'); };
 window.addEventListener('checkpoint-progress', event => { gameProgress = event.detail; renderFlower(); });
 window.addEventListener('checkpoint-state', event => { activeRun = event.detail; renderFlower(); });
 window.addEventListener('open-code-entry', () => selectTab('scan'));
@@ -159,7 +181,7 @@ $('refresh-team').onclick = () => refresh(true);
 $('name-form').onsubmit = event => { event.preventDefault(); action('name', { name: $('adventurer-name').value.trim() }); };
 $('ready-button').onclick = () => action('ready', { ready: !team.members.find(m => m.id === player.id)?.ready });
 $('vote-form').onsubmit = event => { event.preventDefault(); const choice = $('candidate-list').querySelector(':checked'); if (choice) action('vote', { candidate: choice.value, round: team.round }); };
-const icons = { explore: 'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10', records: 'M5 3h14v18H5zM8 7h8M8 11h8M8 15h6', scan: 'M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M5 12h14', contacts: 'M4 4h16v13H9l-5 4V4zM8 8h8M8 12h5', team: 'M15 21v-3a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v3M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M16 4a3 3 0 0 1 0 6M21 21v-3a4 4 0 0 0-4-4' };
+const icons = { explore: 'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10', records: 'M5 3h14v18H5zM8 7h8M8 11h8M8 15h6', scan: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17', contacts: 'M4 4h16v13H9l-5 4V4zM8 8h8M8 12h5', team: 'M15 21v-3a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v3M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M16 4a3 3 0 0 1 0 6M21 21v-3a4 4 0 0 0-4-4' };
 for (const button of document.querySelectorAll('.bottom-nav button')) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.7'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); path.setAttribute('d', icons[button.dataset.tab]); svg.append(path); button.firstElementChild.replaceChildren(svg);
