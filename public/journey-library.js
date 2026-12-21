@@ -28,7 +28,7 @@ function recordsList(){
  for(const [title,ids] of [['開場',[0]],['記憶 I',[1,8,11]],['記憶 II',[2,13]],['記憶 III',[3,9]],['記憶 IV',[4,6,12]],['記憶 V',[5,7]],['結局',[10]]]){
   const items=ids.map(find).filter(Boolean);if(!items.length)continue;list.append(node('h3',title));
   for(const record of items){if([6,8].includes(record.checkpoint))list.append(button(STORY_TITLES[record.checkpoint],()=>replayCall({...record.run,checkpoint:record.checkpoint})));else list.append(button(STORY_TITLES[record.checkpoint],()=>replay(record)));}
-  if(ids.includes(10)&&find(10))list.append(button('奶龍的最後一則貼文',()=>showFarewellPost({force:true})),button('重看謝幕與參考資料',showCreditsReplay));
+  if(ids.includes(10)&&find(10))list.append(button('重讀奶龍的信',()=>window.dispatchEvent(new Event('open-private-letter'))),button('奶龍的最後一則貼文',()=>showFarewellPost({force:true})),button('重看謝幕與參考資料',showCreditsReplay));
  }
 }
 async function loadRecords(){

@@ -202,6 +202,19 @@ window.addEventListener('pageshow',event=>{if(event.persisted)resumeSync?.reques
 
 window.addEventListener('popstate',closeOverlay);
 window.addEventListener('resume-checkpoint',()=>{if(run()){dismissed=null;write('dismissed',false);showOverlay();render();refresh(true);}});
+window.addEventListener('open-private-letter',async()=>{
+ if(!player||inFlight)return;
+ const expected=alive,request=++requestId,started=performance.now();
+ disposeDetour();showOverlay();viewKey='';$('game-body').replaceChildren(node('p','正在找回奶龍的信…','loading-copy'));
+ try{
+  const result=await api('/api/game?checkpoint=10',{wait:true,waitLabel:'正在找回奶龍的信…'});
+  if(expected!==alive||request!==requestId)return;
+  if(!result.run?.my_read){setStatus('完成結局後，就能在這裡查看自己的回信。',true);return;}
+  apply(result,started);
+  write('finale-replay','0');write('note-stage',result.run.my_letter?'letter':result.run.my_note?'saved':'edit');write('letter-page',0);
+  dismissed=null;write('dismissed',false);viewKey='';showOverlay();render();setStatus('');
+ }catch(error){if(expected===alive){setStatus(error.message,true);retryAction=()=>window.dispatchEvent(new Event('open-private-letter'));}}
+});
 window.addEventListener('open-checkpoint',async event=>{
  if(!player||inFlight)return;const candidates=event.detail;disposeDetour();showOverlay();$('game-body').replaceChildren(node('p','正在確認支線進度…','loading-copy'));setStatus('正在確認支線進度…');
  const expected=alive,request=++requestId,started=performance.now();
@@ -250,6 +263,11 @@ function render10(r,key){
    const cardName=team?.members?.find(member=>member.id===player.id)?.name??player.name??player.player_code;
    body.classList.add('finale-letter');body.append(node('h1','奶龍留給你的一封信','find-heading'),node('p',cardName,'stage-note'));
    say(pages[page],[next(()=>{if(page<pages.length-1){write('letter-page',page+1);viewKey='';render();}else leaveFinale();})]);
+   const navigation=node('div',undefined,'viewer-actions');
+   const previous=button('上一頁',()=>{write('letter-page',page-1);viewKey='';render();});
+   previous.disabled=page===0;
+   navigation.append(previous,button('從頭重讀',()=>{write('letter-page',0);viewKey='';render();}));
+   body.append(navigation);
    const cardStatus=node('p','','memory-card-status');cardStatus.setAttribute('role','status');
    const saveCard=button('保存圖片紀念卡',async()=>{
     if(saveCard.disabled)return;saveCard.disabled=true;saveCard.textContent='正在製作紀念卡…';cardStatus.textContent='正在把照片、回憶與回信收進圖片…';
